@@ -23,14 +23,13 @@ from one source. `README.md` shows how an app wires them. It replaced
   contract lacks? Add it to `@sudobility/components` and
   `@sudobility/components-rn` (or the building blocks), regenerate the
   contract in `ui`, never a platform file here.
-- **`src/ui-gaps.tsx` and `src/app/shell.tsx` are the only places that widen
-  a contract type**, each with the reason it is sound: `EntityList.onSelect`
-  and `MemberList.onRoleChange` (same signature on both platforms; the
-  generator takes only callbacks with primitive parameters), React Native
-  `ContentLayout`'s `contentContainerStyle` / `onRefresh` / `refreshing`
-  (web ignores them), and the web shell's `baseUrl` / `testMode` /
-  `RouterWrapper` (passed only when `UI_PLATFORM === 'web'`). Remove an entry
-  when the contract carries it.
+- **Nothing here widens a contract type** (no casts of `@sudobility/ui`
+  components). The contract carries what the pages use (`EntityList.onSelect`,
+  `MemberList.onRoleChange`, `ContentLayout`'s `contentContainerStyle` /
+  `onRefresh` / `refreshing`, the shell's `baseUrl` / `testMode` /
+  `RouterWrapper`). The app shell still passes `baseUrl` / `testMode` /
+  `RouterWrapper` only when `UI_PLATFORM === 'web'`: on React Native
+  `baseUrl` / `testMode` would mount the shell's built-in `ApiProvider`.
 - Behavior that differs by device is a branch on `UI_PLATFORM` or a
   capability (`canCopyText()` / `canShare()` for the new key's Copy or Share button), in the same file.
 - Colors are the theme's semantic classes only (`text-destructive`,

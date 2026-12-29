@@ -13,8 +13,17 @@
  * layers its own provider via `AppProviders` — that slot renders INSIDE the
  * entity context, so it can read `useCurrentEntity()` and drive RevenueCat.
  */
-import { useMemo, type ComponentType, type ReactNode } from 'react';
-import { useApiSafe } from '@sudobility/ui/building_blocks/firebase';
+import {
+  useMemo,
+  type ComponentProps,
+  type ComponentType,
+  type ReactNode,
+} from 'react';
+import { UI_PLATFORM } from '@sudobility/ui';
+import {
+  SudobilityAppWithFirebaseAuth,
+  useApiSafe,
+} from '@sudobility/ui/building_blocks/firebase';
 // The auth-native barrel is plain React on every platform (it imports no
 // Firebase SDK); `useAuthUser` reads the shared context auth_lib's
 // `createFirebaseAuthContext` feeds on web and React Native alike.
@@ -24,7 +33,6 @@ import {
   EntityClient,
   useCurrentEntity,
 } from '@sudobility/entity_client';
-import { AppShell, type ShellProps, type WebAppShellProps } from './shell';
 
 // Re-exported for apps that compose their own entity-aware subscription
 // provider in `AppProviders`.
@@ -32,10 +40,13 @@ export { useCurrentEntity };
 
 declare const process: { env: { NODE_ENV?: string } };
 
-type ContractShellProps = Omit<ShellProps, 'AppProviders'>;
+/** The platform shell's props (the contract's: what both platforms take). */
+type ShellProps = Omit<
+  ComponentProps<typeof SudobilityAppWithFirebaseAuth>,
+  'AppProviders'
+>;
 
-export interface SudobilityAppWithFirebaseAuthAndEntitiesProps
-  extends ContractShellProps, WebAppShellProps {
+export interface SudobilityAppWithFirebaseAuthAndEntitiesProps extends ShellProps {
   /**
    * Base URL for the API. The EntityClient calls `${apiUrl}/api/v1`; on web
    * it is also the built-in ApiProvider's base URL.
@@ -137,6 +148,7 @@ export function SudobilityAppWithFirebaseAuthAndEntities({
   AppProviders,
   testMode = false,
   baseUrl,
+  RouterWrapper,
   children,
   ...shellProps
 }: SudobilityAppWithFirebaseAuthAndEntitiesProps) {
@@ -165,15 +177,22 @@ export function SudobilityAppWithFirebaseAuthAndEntities({
     return Providers;
   }, [AppProviders, AuthAwareEntityProviderProp, entityUrl]);
 
+  // Web only: the web shell's built-in ApiProvider and router. On React
+  // Native, `baseUrl` / `testMode` would mount the shell's own ApiProvider
+  // (apps pass `ApiProvider` there) and there is no default router.
+  const webOnly =
+    UI_PLATFORM === 'web'
+      ? { baseUrl: baseApiUrl, testMode, RouterWrapper }
+      : {};
+
   return (
-    <AppShell
+    <SudobilityAppWithFirebaseAuth
       {...shellProps}
-      baseUrl={baseApiUrl}
-      testMode={testMode}
+      {...webOnly}
       AppProviders={EntityProviders}
     >
-      <>{children}</>
-    </AppShell>
+      {children}
+    </SudobilityAppWithFirebaseAuth>
   );
 }
 

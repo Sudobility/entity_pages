@@ -12,12 +12,14 @@ import { useState } from 'react';
 import {
   Button,
   Column,
+  ContentLayout,
   FormModal,
   Heading,
   Input,
   Text,
   TextArea,
 } from '@sudobility/ui/components';
+import { EntityList } from '@sudobility/ui/components/entity';
 import {
   useEntities,
   useCreateEntity,
@@ -30,8 +32,8 @@ import {
   ListSkeleton,
   MutedText,
   PageHeader,
+  type ContentContainerStyle,
 } from '../components';
-import { ContentLayout, EntityList } from '../ui-gaps';
 
 export interface EntityListPageProps {
   /** Entity API client */
@@ -41,10 +43,11 @@ export interface EntityListPageProps {
   /** Handler for navigating to entity settings */
   onNavigateToSettings?: (entitySlug: string) => void;
   /**
-   * React Native: style of the scroll content, e.g. the host's safe-area
-   * scroll insets. Ignored on web, where the page scrolls with its parent.
+   * Style of the scroll content (a plain style object), e.g. the host's
+   * safe-area scroll insets on React Native. On web it styles the content
+   * region, which scrolls with the page's parent.
    */
-  contentContainerStyle?: unknown;
+  contentContainerStyle?: ContentContainerStyle;
 }
 
 const EMPTY_FORM = { displayName: '', description: '' };

@@ -1,6 +1,6 @@
 {
   "name": "@sudobility/entity_pages",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Entity/organization management pages and app shell for web and React Native apps, built on @sudobility/ui",
   "type": "module",
   "main": "dist/index.js",
@@ -47,22 +47,22 @@
   "peerDependencies": {
     "react": "^18.0.0 || ^19.0.0",
     "@tanstack/react-query": "^5.0.0",
-    "@sudobility/auth_lib": "^0.0.135",
-    "@sudobility/entity_client": "^0.0.65",
+    "@sudobility/auth_lib": ">=0.0.135",
+    "@sudobility/entity_client": ">=0.0.65",
     "@sudobility/types": "^1.11.3",
-    "@sudobility/ui": "^0.0.4"
+    "@sudobility/ui": ">=0.0.4"
   },
   "devDependencies": {
     "@eslint/js": "~10.0.1",
-    "@sudobility/auth_lib": "^0.0.135",
-    "@sudobility/building_blocks": "^0.0.402",
+    "@sudobility/auth_lib": ">=0.0.135",
+    "@sudobility/building_blocks": ">=0.0.403",
     "@sudobility/components": "^5.3.83",
     "@sudobility/design": "^1.1.72",
     "@sudobility/di": "^1.5.92",
     "@sudobility/di_web": "^0.1.298",
-    "@sudobility/entity_client": "^0.0.65",
+    "@sudobility/entity_client": ">=0.0.65",
     "@sudobility/types": "^1.11.3",
-    "@sudobility/ui": "^0.0.4",
+    "@sudobility/ui": ">=0.0.4",
     "@tanstack/react-query": "~5.104.5",
     "@testing-library/dom": "~10.4.2",
     "@testing-library/jest-dom": "~7.0.1",

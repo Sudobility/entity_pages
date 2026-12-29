@@ -18,6 +18,7 @@ import {
   Badge,
   Button,
   Column,
+  ContentLayout,
   Heading,
   Input,
   Row,
@@ -43,8 +44,8 @@ import {
   ListSkeleton,
   MutedText,
   PageHeader,
+  type ContentContainerStyle,
 } from '../components';
-import { ContentLayout } from '../ui-gaps';
 
 export interface ApiKeysPageProps {
   /** Entity API client */
@@ -52,10 +53,11 @@ export interface ApiKeysPageProps {
   /** Entity whose keys are managed */
   entity: EntityWithRole;
   /**
-   * React Native: style of the scroll content, e.g. the host's safe-area
-   * scroll insets. Ignored on web.
+   * Style of the scroll content (a plain style object), e.g. the host's
+   * safe-area scroll insets on React Native. On web it styles the content
+   * region, which scrolls with the page's parent.
    */
-  contentContainerStyle?: unknown;
+  contentContainerStyle?: ContentContainerStyle;
 }
 
 /** Format a timestamp for display, tolerating nulls. */

@@ -89,7 +89,7 @@ export function EmptyPanel({
         dashed && 'rounded-lg border border-dashed border-border'
       )}
     >
-      <>{children}</>
+      {children}
     </Column>
   );
 }

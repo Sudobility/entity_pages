@@ -9,7 +9,7 @@
  */
 
 import { useState } from 'react';
-import { Column } from '@sudobility/ui/components';
+import { Column, ContentLayout } from '@sudobility/ui/components';
 import { InvitationList } from '@sudobility/ui/components/entity';
 import {
   useMyInvitations,
@@ -25,8 +25,8 @@ import {
   ListSkeleton,
   MutedText,
   PageHeader,
+  type ContentContainerStyle,
 } from '../components';
-import { ContentLayout } from '../ui-gaps';
 
 export interface InvitationsPageProps {
   /** Entity API client */
@@ -34,10 +34,11 @@ export interface InvitationsPageProps {
   /** Callback when an invitation is accepted */
   onInvitationAccepted?: () => void;
   /**
-   * React Native: style of the scroll content, e.g. the host's safe-area
-   * scroll insets. Ignored on web.
+   * Style of the scroll content (a plain style object), e.g. the host's
+   * safe-area scroll insets on React Native. On web it styles the content
+   * region, which scrolls with the page's parent.
    */
-  contentContainerStyle?: unknown;
+  contentContainerStyle?: ContentContainerStyle;
 }
 
 /**
@@ -160,6 +161,9 @@ export function InvitationsPage({
                 mode='user'
                 onAccept={token => void handleAccept(token)}
                 onDecline={handleDecline}
+                disabled={
+                  acceptInvitation.isPending || declineInvitation.isPending
+                }
                 emptyMessage="You don't have any pending invitations"
               />
             ))}

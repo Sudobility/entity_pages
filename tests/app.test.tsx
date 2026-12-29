@@ -27,7 +27,7 @@ vi.mock('@sudobility/ui', () => ({
 }));
 
 let authUser: { uid: string; email: string | null } | null = null;
-vi.mock('@sudobility/auth_lib/auth-native', () => ({
+vi.mock('@sudobility/auth_lib/auth-context', () => ({
   useAuthUser: () => authUser,
 }));
 

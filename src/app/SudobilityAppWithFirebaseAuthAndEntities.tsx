@@ -24,10 +24,11 @@ import {
   SudobilityAppWithFirebaseAuth,
   useApiSafe,
 } from '@sudobility/ui/building_blocks/firebase';
-// The auth-native barrel is plain React on every platform (it imports no
-// Firebase SDK); `useAuthUser` reads the shared context auth_lib's
-// `createFirebaseAuthContext` feeds on web and React Native alike.
-import { useAuthUser } from '@sudobility/auth_lib/auth-native';
+// The auth-context barrel is plain React on every platform (no Firebase SDK);
+// `useAuthUser` reads the shared context auth_lib's `createFirebaseAuthContext`
+// feeds on web and React Native alike. Not `auth-native`: its RN hook
+// `require`s @react-native-firebase/auth, which web bundlers then try to parse.
+import { useAuthUser } from '@sudobility/auth_lib/auth-context';
 import {
   CurrentEntityProvider,
   EntityClient,

@@ -1,25 +1,47 @@
 # @sudobility/entity_pages
 
-Page containers for entity/organization management in React web applications.
+Entity/organization management pages (workspaces, members, invitations,
+entity API keys) and a Firebase-auth app shell with entity wiring, for **web
+and React Native apps alike**: one source, built only from `@sudobility/ui`
+and its subpaths, which resolve to `@sudobility/components(-rn)` and
+`@sudobility/building_blocks(_rn)` per platform. Every color is one of the
+theme's semantic classes, so the pages follow the app's theme and dark mode.
+It replaces `@sudobility/entity_pages_rn`.
 
 ## Installation
 
-`@sudobility/*` packages are published to GitHub Packages, so the scope must be
-pointed at that registry (this repo's `.npmrc` already does so for local work):
-
-```
-@sudobility:registry=https://npm.pkg.github.com
-```
+`@sudobility/*` packages are published to GitHub Packages
+(`@sudobility:registry=https://npm.pkg.github.com`, as this repo's `.npmrc`).
 
 ```bash
 bun add @sudobility/entity_pages
 ```
 
-This package ships **ESM only**. It externalizes React, `@tanstack/*`,
-`@heroicons/*`, `@revenuecat/*`, and every `@sudobility/*` peer, so the consuming
-app must provide a single copy of each (see Peer Dependencies).
+Peers: `react`, `@tanstack/react-query`, `@sudobility/ui`,
+`@sudobility/entity_client`, `@sudobility/types`, `@sudobility/auth_lib`,
+plus what `@sudobility/ui` needs on the platform:
 
-## Usage
+- **web**: `@sudobility/components`, `@sudobility/building_blocks` (the app
+  shell) and `@sudobility/design`;
+- **React Native**: `@sudobility/components-rn`,
+  `@sudobility/building_blocks_rn` (the app shell), `react-native` and
+  `nativewind`.
+
+Web consumers get compiled ESM (`dist`); Metro reads `src` through the
+`react-native` export condition, so NativeWind styles the `className`s.
+
+## Setup
+
+Add the package to Tailwind's `content` so its classes are generated:
+
+```js
+// web
+'./node_modules/@sudobility/entity_pages/dist/**/*.js',
+// React Native (NativeWind)
+'./node_modules/@sudobility/entity_pages/{src,dist}/**/*.{js,ts,tsx}',
+```
+
+## Pages
 
 ```tsx
 import {
@@ -30,41 +52,37 @@ import {
 } from '@sudobility/entity_pages';
 import { EntityClient } from '@sudobility/entity_client';
 
-const client = new EntityClient({ baseUrl, networkClient });
+const client = new EntityClient({ baseUrl: `${API_URL}/api/v1`, networkClient });
 
-// In your router
-<Route path="/workspaces" element={
-  <EntityListPage client={client} onSelectEntity={handleSelect} />
-} />
-<Route path="/workspaces/:slug/members" element={
-  <MembersManagementPage client={client} entity={entity} currentUserId={userId} />
-} />
-<Route path="/invitations" element={
-  <InvitationsPage client={client} />
-} />
-<Route path="/workspaces/:slug/api-keys" element={
-  <ApiKeysPage client={client} entity={entity} />
-} />
+<EntityListPage client={client} onSelectEntity={handleSelect} />
+<MembersManagementPage client={client} entity={entity} currentUserId={userId} />
+<InvitationsPage client={client} onInvitationAccepted={refresh} />
+<ApiKeysPage client={client} entity={entity} />
 ```
 
-## API
+| Component | What it does |
+| --- | --- |
+| `EntityListPage` | The personal workspace and the organizations; select one; create an organization (dialog). |
+| `MembersManagementPage` | Members with role changes and removal (owner), an invite panel under the header, and the entity's pending invitations with cancel (owner). Personal workspaces get a notice. |
+| `InvitationsPage` | The user's pending invitations, accept or decline (confirmed). |
+| `ApiKeysPage` | Entity API keys: create (the secret is shown once, with Copy where there is a clipboard), activate/deactivate, revoke (confirmed). Write controls need `canManageApiKeys`. |
 
-### Pages
+Each page takes an `EntityClient` and fetches through `@sudobility/entity_client`
+hooks, handles loading, error (with retry) and empty states, confirms
+destructive actions in a dialog, and shows a failed action as an error above
+its list. `MembersManagementPage`'s `entity` may be a subset
+(`id`, `entitySlug`, `displayName`, `userRole`, optional `entityType`).
 
-| Component | Description |
-|-----------|-------------|
-| `EntityListPage` | List and select the user's entities |
-| `MembersManagementPage` | View members, change roles, remove members |
-| `InvitationsPage` | Accept or decline invitations addressed to the user |
-| `ApiKeysPage` | Create, rename, deactivate, and revoke entity API keys |
+On **web** a page renders its header pinned over content that scrolls with
+the page's parent (`ContentLayout`). On **React Native** the page fills its
+screen and scrolls itself, with pull to refresh; pass the screen's safe-area
+scroll insets as `contentContainerStyle`:
 
-Each page is exported alongside its props type (`EntityListPageProps`,
-`MembersManagementPageProps`, `InvitationsPageProps`, `ApiKeysPageProps`).
+```tsx
+<InvitationsPage client={client} contentContainerStyle={useScrollContentStyle()} />
+```
 
-### App shell
-
-The package also exports an app wrapper that layers an entity context on top of
-`@sudobility/building_blocks`' Firebase-auth app shell:
+## App shell
 
 ```tsx
 import {
@@ -72,115 +90,41 @@ import {
   useCurrentEntity,
 } from '@sudobility/entity_pages';
 
-<SudobilityAppWithFirebaseAuthAndEntities i18n={i18n} apiUrl="https://api.myapp.com">
-  <Routes>{/* ... */}</Routes>
+<SudobilityAppWithFirebaseAuthAndEntities
+  i18n={i18n}
+  AuthProviderWrapper={AuthProvider}
+  ApiProvider={ApiProvider}           // required on React Native; web has a default
+  apiUrl="https://api.myapp.com"
+  AppProviders={EntityAwareSubscriptionProvider} // optional, app-owned
+>
+  <App />
 </SudobilityAppWithFirebaseAuthAndEntities>
 ```
 
-It builds an `EntityClient` from the app's network client (`apiUrl` or the
-`VITE_API_URL` env var; entity calls hit `<apiUrl>/api/v1`) and wires
-`CurrentEntityProvider` to the signed-in user. It is deliberately
-subscription-agnostic: an app layers its own subscription provider through the
-`AppProviders` slot, which renders inside the entity context and can read
-`useCurrentEntity()`. Exported alongside its props type
-(`SudobilityAppWithFirebaseAuthAndEntitiesProps`) and `useCurrentEntity`.
+It wraps `@sudobility/ui/building_blocks/firebase`' `SudobilityAppWithFirebaseAuth`
+with a `CurrentEntityProvider` whose `EntityClient` calls `<apiUrl>/api/v1`
+through the API provider's network client, scoped to the signed-in user (auth_lib's
+shared auth context, else the API context's `userId`). It is
+subscription-agnostic: `AppProviders` renders inside the entity context and can
+read `useCurrentEntity()`. `AuthAwareEntityProvider` replaces the default entity
+provider. Web only: `testMode` and `RouterWrapper` go to the web shell (they
+are dropped on React Native), and `apiUrl` is also the web `ApiProvider`'s base URL.
 
-### Props
+## Migrating from `@sudobility/entity_pages_rn`
 
-Every page takes an `EntityClient` and fetches its own data through
-`@sudobility/entity_client` hooks. There is no shared `PageProps` base.
+- Import from `@sudobility/entity_pages`; change the Tailwind `content` path
+  and the dependency (peers: `@sudobility/ui`, `@sudobility/auth_lib`; no
+  `react-native-svg`).
+- The pages' props are the same, `contentContainerStyle` included.
+- Confirmations are dialogs on both platforms, not `Alert.alert`; failed
+  actions show inline instead of an alert.
+- The app shell takes the web names: `AuthProviderWrapper` (not
+  `AuthProvider`), `ApiProvider` (not `ApiProviderComponent`).
 
-```typescript
-interface EntityListPageProps {
-  /** Entity API client */
-  client: EntityClient;
-  /** Handler for selecting an entity */
-  onSelectEntity?: (entity: EntityWithRole) => void;
-  /** Handler for navigating to entity settings */
-  onNavigateToSettings?: (entitySlug: string) => void;
-}
+## Commands
 
-interface MembersManagementPageProps {
-  client: EntityClient;
-  /** Entity to manage */
-  entity: EntityWithRole;
-  /** Current user's ID */
-  currentUserId: string;
-}
-
-interface InvitationsPageProps {
-  client: EntityClient;
-  /** Callback when an invitation is accepted */
-  onInvitationAccepted?: () => void;
-}
-
-interface ApiKeysPageProps {
-  client: EntityClient;
-  /** Entity whose keys are managed */
-  entity: EntityWithRole;
-}
-```
-
-### API Keys
-
-`ApiKeysPage` manages entity-scoped keys -- credentials that authenticate a
-caller as the entity itself, for CI jobs, scripts, and integrations that should
-outlive any individual member. The server stores only a hash, so a new key's
-secret appears once in a one-time reveal panel and cannot be retrieved again.
-
-The page derives its own gating from the member's role via
-`getPermissionsForRole(entity.userRole).canManageApiKeys`: Owners and Managers
-get create, rename, activate/deactivate, and revoke; Members see the list
-read-only.
-
-### Scope
-
-These pages cover entities, members, invitations, and entity API keys.
-Application-specific credentials stay in the consuming app: LLM provider keys,
-per-project keys, and cloud storage configuration differ in shape and API
-surface from one product to the next.
-
-`entity_service` derives an `EntityPermissions` set from the member's role
-(Owner > Manager > Member) and enforces it server-side. `ApiKeysPage` mirrors
-that check client-side to hide controls the API would reject; pages that take
-no `entity` prop leave gating to the caller.
-
-### Peer Dependencies
-
-Required in the consuming app (all externalized by the build):
-
-- `react` / `react-dom` >= 18 (|| 19)
-- `@tanstack/react-query` >= 5
-- `@sudobility/types` -- shared type definitions
-- `@sudobility/entity_client` -- data hooks + `EntityClient`
-- `@sudobility/components` -- UI components (pages import from
-  `@sudobility/components` and `@sudobility/components/entity`)
-- `@sudobility/building_blocks` -- app shell / Firebase auth (for the app wrapper)
-- `@sudobility/auth_lib` -- auth hooks
-- `@sudobility/design` -- design tokens (`ui`)
-- `@heroicons/react` >= 2.2
-- `firebase` >= 11 (|| 12) -- **optional**; only needed for the app wrapper
-
-## Development
-
-```bash
-bun install           # Install dependencies
-bun run build         # tsc + vite (lib build) + fix-esm-imports -> dist/
-bun run dev           # vite build --watch (rebuild on change)
-bun run type-check    # tsc --noEmit  (note: hyphenated, NOT `typecheck`)
-bun run lint          # ESLint
-bun run lint:fix      # ESLint --fix
-bun run format        # Prettier write
-bun run format:check  # Prettier check
-bun run test:unit     # Vitest (run once)
-bun run test:watch    # Vitest (watch mode)
-```
-
-There is no single `verify` script. Before publishing, run:
-
-```bash
-bun run type-check && bun run lint && bun run test:unit && bun run build
-```
+    bun run test:unit   # vitest: the pages (web components), the app shell, the phone layout
+    bun run verify      # typecheck + lint + test:unit + build
 
 ## License
 

@@ -14,6 +14,9 @@ export default [
       "**/*.spec.tsx",
       "eslint.config.js",
       "vite.config.ts",
+      "vitest.config.ts",
+      "scripts/**",
+      "tests/**",
     ],
   },
   {
@@ -28,10 +31,10 @@ export default [
           jsx: true,
         },
       },
+      // No window / document / navigator: the source runs on React Native
+      // too. Platform services come from @sudobility/ui/components.
       globals: {
         console: "readonly",
-        window: "readonly",
-        document: "readonly",
       },
     },
     plugins: {
@@ -64,6 +67,55 @@ export default [
       "no-console": "off",
       "prefer-const": "error",
       "no-var": "error",
+      // One source for web and React Native (CLAUDE.md): only the platform
+      // neutral @sudobility/ui, never a platform package or a DOM element.
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            "react-dom",
+            "react-native",
+            "@sudobility/components",
+            "@sudobility/components-rn",
+            "@sudobility/building_blocks",
+            "@sudobility/building_blocks_rn",
+            // Pulls the Firebase JS SDK into React Native bundles.
+            "@sudobility/auth_lib/auth-js",
+          ].map((name) => ({
+            name,
+            message: "Import from @sudobility/ui and its subpaths (one source for web and React Native).",
+          })),
+          patterns: [
+            {
+              group: [
+                "@sudobility/components/*",
+                "@sudobility/components-rn/*",
+                "@sudobility/building_blocks/*",
+                "@sudobility/building_blocks_rn/*",
+                "@heroicons/*",
+                "react-native-svg",
+              ],
+              message: "Web or React Native only: import from @sudobility/ui and its subpaths.",
+            },
+          ],
+        },
+      ],
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "JSXOpeningElement > JSXIdentifier[name=/^[a-z]/]",
+          message: "No DOM elements: use the components of @sudobility/ui/components.",
+        },
+      ],
+      "no-restricted-globals": [
+        "error",
+        ...["window", "document", "navigator", "location", "localStorage"].map(
+          (name) => ({
+            name,
+            message: "Browser only: use the platform services of @sudobility/ui/components.",
+          })
+        ),
+      ],
     },
   },
 ];

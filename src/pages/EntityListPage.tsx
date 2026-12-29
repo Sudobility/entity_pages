@@ -1,22 +1,37 @@
 /**
  * @fileoverview Entity List Page
- * @description Page container for listing all user's entities.
+ * @description The user's workspaces: the personal one and the
+ * organizations, with a create-organization dialog.
  *
- * Renders full-width; the consuming layout controls width and padding.
+ * Renders full-size; the consuming layout controls width. On React Native
+ * the page scrolls itself (pull to refresh); the host passes its safe-area
+ * scroll insets as `contentContainerStyle`.
  */
 
 import { useState } from 'react';
-import { createPortal } from 'react-dom';
-import { PlusIcon } from '@heroicons/react/24/outline';
-import { ui } from '@sudobility/design';
-import { ContentLayout } from '@sudobility/components';
-import { EntityList } from '@sudobility/components/entity';
+import {
+  Button,
+  Column,
+  FormModal,
+  Heading,
+  Input,
+  Text,
+  TextArea,
+} from '@sudobility/ui/components';
 import {
   useEntities,
   useCreateEntity,
-  EntityClient,
+  type EntityClient,
 } from '@sudobility/entity_client';
 import type { EntityWithRole } from '@sudobility/types';
+import {
+  EmptyPanel,
+  ErrorPanel,
+  ListSkeleton,
+  MutedText,
+  PageHeader,
+} from '../components';
+import { ContentLayout, EntityList } from '../ui-gaps';
 
 export interface EntityListPageProps {
   /** Entity API client */
@@ -25,24 +40,14 @@ export interface EntityListPageProps {
   onSelectEntity?: (entity: EntityWithRole) => void;
   /** Handler for navigating to entity settings */
   onNavigateToSettings?: (entitySlug: string) => void;
+  /**
+   * React Native: style of the scroll content, e.g. the host's safe-area
+   * scroll insets. Ignored on web, where the page scrolls with its parent.
+   */
+  contentContainerStyle?: unknown;
 }
 
-/**
- * Skeleton loader for entity list while data is loading.
- */
-function EntityListSkeleton() {
-  return (
-    <div className='space-y-3' role='status' aria-label='Loading workspaces'>
-      {[1, 2, 3].map(i => (
-        <div
-          key={i}
-          className='h-16 sm:h-20 rounded-lg bg-muted animate-pulse'
-        />
-      ))}
-      <span className='sr-only'>Loading workspaces...</span>
-    </div>
-  );
-}
+const EMPTY_FORM = { displayName: '', description: '' };
 
 /**
  * Page for listing all user's entities with create functionality.
@@ -50,12 +55,10 @@ function EntityListSkeleton() {
 export function EntityListPage({
   client,
   onSelectEntity,
+  contentContainerStyle,
 }: EntityListPageProps) {
   const [showCreateForm, setShowCreateForm] = useState(false);
-  const [createFormData, setCreateFormData] = useState({
-    displayName: '',
-    description: '',
-  });
+  const [createFormData, setCreateFormData] = useState(EMPTY_FORM);
   const [createError, setCreateError] = useState<string | null>(null);
 
   const {
@@ -64,6 +67,7 @@ export function EntityListPage({
     isError,
     error,
     refetch,
+    isRefetching,
   } = useEntities(client);
   const createEntity = useCreateEntity(client);
 
@@ -72,8 +76,13 @@ export function EntityListPage({
     e => e.entityType === 'organization'
   );
 
-  const handleCreateSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const closeCreateForm = () => {
+    setShowCreateForm(false);
+    setCreateFormData(EMPTY_FORM);
+    setCreateError(null);
+  };
+
+  const handleCreateSubmit = async () => {
     setCreateError(null);
 
     if (!createFormData.displayName.trim()) {
@@ -86,247 +95,150 @@ export function EntityListPage({
         displayName: createFormData.displayName.trim(),
         description: createFormData.description.trim() || undefined,
       });
-      setShowCreateForm(false);
-      setCreateFormData({ displayName: '', description: '' });
+      closeCreateForm();
     } catch (err: any) {
-      setCreateError(err.message || 'Failed to create organization');
+      setCreateError(err?.message || 'Failed to create organization');
     }
   };
 
   return (
     <>
-      {/* Create Form Modal - portaled to body to escape stacking contexts */}
-      {showCreateForm &&
-        createPortal(
-          <div
-            className={`fixed inset-0 z-50 flex items-center justify-center ${ui.background.overlay} p-4`}
-            role='dialog'
-            aria-modal='true'
-            aria-label='Create organization'
-            onClick={e => {
-              if (e.target === e.currentTarget) {
-                setShowCreateForm(false);
-                setCreateFormData({ displayName: '', description: '' });
-                setCreateError(null);
+      <FormModal
+        open={showCreateForm}
+        title='Create Organization'
+        onClose={closeCreateForm}
+        onSave={() => void handleCreateSubmit()}
+        saving={createEntity.isPending}
+        canSave={!createEntity.isPending}
+        saveLabel='Create'
+        size='small'
+      >
+        <Column spacing='md'>
+          <Column spacing='xs'>
+            <Text size='sm' weight='medium'>
+              Display Name
+            </Text>
+            <Input
+              value={createFormData.displayName}
+              onChange={e =>
+                setCreateFormData(prev => ({
+                  ...prev,
+                  displayName: e.target.value,
+                }))
               }
-            }}
-            onKeyDown={e => {
-              if (e.key === 'Escape') {
-                setShowCreateForm(false);
-                setCreateFormData({ displayName: '', description: '' });
-                setCreateError(null);
+              onKeyDown={e => {
+                if (e.key === 'Enter') void handleCreateSubmit();
+              }}
+              placeholder='My Organization'
+              aria-label='Display Name'
+              autoFocus
+            />
+          </Column>
+          <Column spacing='xs'>
+            <Text size='sm' weight='medium'>
+              Description (optional)
+            </Text>
+            <TextArea
+              value={createFormData.description}
+              onChange={description =>
+                setCreateFormData(prev => ({ ...prev, description }))
               }
-            }}
-          >
-            <div className='w-full max-w-md rounded-lg bg-background p-4 sm:p-6 shadow-lg'>
-              <h2 className='text-lg font-semibold mb-4'>
-                Create Organization
-              </h2>
-              <form
-                onSubmit={handleCreateSubmit}
-                className='space-y-4'
-                aria-label='Create organization form'
-              >
-                <div>
-                  <label
-                    htmlFor='create-org-name'
-                    className='block text-sm font-medium mb-1'
-                  >
-                    Display Name
-                  </label>
-                  <input
-                    id='create-org-name'
-                    type='text'
-                    value={createFormData.displayName}
-                    onChange={e =>
-                      setCreateFormData(prev => ({
-                        ...prev,
-                        displayName: e.target.value,
-                      }))
-                    }
-                    placeholder='My Organization'
-                    aria-required='true'
-                    aria-invalid={createError ? 'true' : undefined}
-                    className='w-full px-3 py-2 rounded-lg border bg-background focus:outline-none focus:ring-2 focus:ring-primary'
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor='create-org-description'
-                    className='block text-sm font-medium mb-1'
-                  >
-                    Description (optional)
-                  </label>
-                  <textarea
-                    id='create-org-description'
-                    value={createFormData.description}
-                    onChange={e =>
-                      setCreateFormData(prev => ({
-                        ...prev,
-                        description: e.target.value,
-                      }))
-                    }
-                    placeholder='What is this organization for?'
-                    rows={3}
-                    className='w-full px-3 py-2 rounded-lg border bg-background focus:outline-none focus:ring-2 focus:ring-primary resize-y'
-                  />
-                </div>
-                {createError && (
-                  <p
-                    className='text-sm text-destructive'
-                    role='alert'
-                    aria-live='polite'
-                  >
-                    {createError}
-                  </p>
-                )}
-                <div className='flex flex-col-reverse gap-2 sm:flex-row sm:justify-end'>
-                  <button
-                    type='button'
-                    onClick={() => {
-                      setShowCreateForm(false);
-                      setCreateFormData({
-                        displayName: '',
-                        description: '',
-                      });
-                      setCreateError(null);
-                    }}
-                    className='px-4 py-2 rounded-lg border hover:bg-muted transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 w-full sm:w-auto'
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type='submit'
-                    disabled={createEntity.isPending}
-                    aria-busy={createEntity.isPending}
-                    className='px-4 py-2 rounded-lg bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 w-full sm:w-auto'
-                  >
-                    {createEntity.isPending ? 'Creating...' : 'Create'}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>,
-          document.body
-        )}
+              placeholder='What is this organization for?'
+            />
+          </Column>
+          {createError ? (
+            <Text size='sm' className='text-destructive'>
+              {createError}
+            </Text>
+          ) : null}
+        </Column>
+      </FormModal>
 
       <ContentLayout
+        className='bg-background'
         header={
-          <div className='flex items-center justify-between gap-3 border-b bg-background px-4 py-3'>
-            <div className='min-w-0'>
-              <h1 className='text-lg sm:text-xl font-bold text-foreground'>
-                Workspaces
-              </h1>
-              <p className='text-xs sm:text-sm text-muted-foreground truncate'>
-                Manage your personal and organization workspaces
-              </p>
-            </div>
-            <button
-              type='button'
-              onClick={() => setShowCreateForm(true)}
-              aria-label='Create new organization'
-              className='flex flex-shrink-0 items-center justify-center gap-2 px-3 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2'
-            >
-              <PlusIcon className='h-4 w-4' aria-hidden='true' />
-              <span>New Organization</span>
-            </button>
-          </div>
-        }
-      >
-        <div className='p-4' role='main' aria-label='Workspaces'>
-          {/* Error State */}
-          {isError && (
-            <div
-              className='rounded-lg border border-destructive/50 bg-destructive/10 p-4 sm:p-6 text-center mb-6 sm:mb-8'
-              role='alert'
-              aria-live='polite'
-            >
-              <p className='text-destructive font-medium mb-2'>
-                Failed to load workspaces
-              </p>
-              <p className='text-sm text-muted-foreground mb-4'>
-                {(error as Error)?.message || 'An unexpected error occurred'}
-              </p>
-              <button
-                type='button'
-                onClick={() => refetch()}
-                aria-label='Retry loading workspaces'
-                className='px-4 py-2 rounded-lg bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2'
+          <PageHeader
+            title='Workspaces'
+            subtitle='Manage your personal and organization workspaces'
+            action={
+              <Button
+                variant='primary'
+                size='sm'
+                aria-label='Create new organization'
+                onClick={() => setShowCreateForm(true)}
               >
-                Retry
-              </button>
-            </div>
+                New Organization
+              </Button>
+            }
+          />
+        }
+        contentContainerStyle={contentContainerStyle}
+        onRefresh={() => void refetch()}
+        refreshing={!!isRefetching && !isLoading}
+      >
+        <Column spacing='none' className='p-4'>
+          {isError && (
+            <ErrorPanel
+              title='Failed to load workspaces'
+              message={
+                (error as Error)?.message || 'An unexpected error occurred'
+              }
+              retryLabel='Retry loading workspaces'
+              onRetry={() => void refetch()}
+              className='mb-6'
+            />
           )}
 
-          {/* Loading State */}
-          {isLoading && <EntityListSkeleton />}
+          {isLoading && <ListSkeleton rows={3} label='Loading workspaces' />}
 
-          {/* Content */}
           {!isLoading && !isError && (
             <>
-              {/* Personal Workspace */}
               {personalEntities.length > 0 && (
-                <section
-                  className='mb-6 sm:mb-8'
-                  aria-label='Personal workspace'
-                >
-                  <h2 className='text-base sm:text-lg font-semibold mb-3'>
+                <Column spacing='sm' className='mb-6'>
+                  <Heading level={2} size='lg' weight='semibold'>
                     Personal Workspace
-                  </h2>
+                  </Heading>
                   <EntityList
                     entities={personalEntities}
                     onSelect={onSelectEntity}
-                    isLoading={isLoading}
                   />
-                </section>
+                </Column>
               )}
 
-              {/* Organizations */}
-              <section aria-label='Organizations'>
-                <h2 className='text-base sm:text-lg font-semibold mb-3'>
+              <Column spacing='sm'>
+                <Heading level={2} size='lg' weight='semibold'>
                   Organizations
-                </h2>
+                </Heading>
                 {organizationEntities.length === 0 ? (
-                  <div
-                    className='text-center py-6 sm:py-8 text-muted-foreground border border-dashed rounded-lg'
-                    role='status'
-                  >
-                    <p>No organizations yet</p>
-                    <button
-                      type='button'
+                  <EmptyPanel>
+                    <MutedText>No organizations yet</MutedText>
+                    <Button
+                      variant='link'
+                      size='sm'
                       onClick={() => setShowCreateForm(true)}
-                      className='mt-2 text-primary hover:underline focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded'
-                      aria-label='Create your first organization'
                     >
                       Create your first organization
-                    </button>
-                  </div>
+                    </Button>
+                  </EmptyPanel>
                 ) : (
                   <EntityList
                     entities={organizationEntities}
                     onSelect={onSelectEntity}
-                    isLoading={isLoading}
                   />
                 )}
-              </section>
+              </Column>
 
-              {/* Empty State - No entities at all */}
               {entities.length === 0 && (
-                <div
-                  className='text-center py-8 sm:py-12 text-muted-foreground'
-                  role='status'
-                >
-                  <p className='text-base sm:text-lg font-medium mb-2'>
-                    No workspaces found
-                  </p>
-                  <p className='text-sm'>
+                <EmptyPanel dashed={false}>
+                  <MutedText size='lg'>No workspaces found</MutedText>
+                  <MutedText size='sm'>
                     Create an organization to get started.
-                  </p>
-                </div>
+                  </MutedText>
+                </EmptyPanel>
               )}
             </>
           )}
-        </div>
+        </Column>
       </ContentLayout>
     </>
   );

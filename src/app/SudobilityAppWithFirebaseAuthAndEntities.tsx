@@ -1,9 +1,11 @@
 /**
- * SudobilityAppWithFirebaseAuthAndEntities - App wrapper with Firebase auth and entity support
+ * SudobilityAppWithFirebaseAuthAndEntities - App wrapper with Firebase auth
+ * and entity support, for web and React Native.
  *
- * Extends building_blocks' SudobilityAppWithFirebaseAuth with a
- * CurrentEntityProvider (entity_client) wired to the signed-in user, so the app
- * knows the current organization/workspace.
+ * Extends `@sudobility/ui/building_blocks/firebase`' SudobilityAppWithFirebaseAuth
+ * (building_blocks on web, building_blocks_rn on React Native) with a
+ * CurrentEntityProvider (entity_client) wired to the signed-in user, so the
+ * app knows the current organization/workspace.
  *
  * This wrapper is intentionally subscription-agnostic: entities and
  * subscriptions are independent concerns, so entity_pages has NO dependency on
@@ -11,31 +13,32 @@
  * layers its own provider via `AppProviders` — that slot renders INSIDE the
  * entity context, so it can read `useCurrentEntity()` and drive RevenueCat.
  */
-import { ComponentType, ReactNode, useMemo } from 'react';
-import {
-  SudobilityAppWithFirebaseAuth,
-  type SudobilityAppWithFirebaseAuthProps,
-  useApiSafe,
-} from '@sudobility/building_blocks/firebase';
-import { useAuthUser } from '@sudobility/auth_lib/auth-js';
+import { useMemo, type ComponentType, type ReactNode } from 'react';
+import { useApiSafe } from '@sudobility/ui/building_blocks/firebase';
+// The auth-native barrel is plain React on every platform (it imports no
+// Firebase SDK); `useAuthUser` reads the shared context auth_lib's
+// `createFirebaseAuthContext` feeds on web and React Native alike.
+import { useAuthUser } from '@sudobility/auth_lib/auth-native';
 import {
   CurrentEntityProvider,
   EntityClient,
   useCurrentEntity,
 } from '@sudobility/entity_client';
+import { AppShell, type ShellProps, type WebAppShellProps } from './shell';
 
 // Re-exported for apps that compose their own entity-aware subscription
 // provider in `AppProviders`.
 export { useCurrentEntity };
 
-export interface SudobilityAppWithFirebaseAuthAndEntitiesProps extends Omit<
-  SudobilityAppWithFirebaseAuthProps,
-  'AppProviders' | 'RouterWrapper'
-> {
+declare const process: { env: { NODE_ENV?: string } };
+
+type ContractShellProps = Omit<ShellProps, 'AppProviders'>;
+
+export interface SudobilityAppWithFirebaseAuthAndEntitiesProps
+  extends ContractShellProps, WebAppShellProps {
   /**
-   * Base URL for the API (optional).
-   * Defaults to VITE_API_URL env var.
-   * Used for both ApiProvider and EntityClient.
+   * Base URL for the API. The EntityClient calls `${apiUrl}/api/v1`; on web
+   * it is also the built-in ApiProvider's base URL.
    *
    * @example "https://api.myapp.com"
    */
@@ -54,38 +57,53 @@ export interface SudobilityAppWithFirebaseAuthAndEntitiesProps extends Omit<
   AuthAwareEntityProvider?: ComponentType<{ children: ReactNode }>;
 
   /**
-   * Additional providers rendered INSIDE the entity context but outside
-   * BrowserRouter. Use this to layer app-specific providers such as an
+   * Additional providers rendered INSIDE the entity context (and, on web,
+   * outside the router). Use this to layer app-specific providers such as an
    * entity-aware subscription provider (reading `useCurrentEntity()`).
    */
   AppProviders?: ComponentType<{ children: ReactNode }>;
-
-  /**
-   * Custom router wrapper component (optional).
-   * Defaults to BrowserRouter. Pass a fragment wrapper `({ children }) => <>{children}</>`
-   * to skip the router entirely (useful when nesting inside an existing router).
-   */
-  RouterWrapper?: ComponentType<{ children: ReactNode }>;
 }
 
 /**
- * Default AuthAwareEntityProvider using CurrentEntityProvider
+ * Default entity provider: builds an EntityClient from the ApiProvider's
+ * network client and scopes it to the signed-in user.
  */
 function DefaultAuthAwareEntityProvider({
   children,
-  entityClient,
+  entityUrl,
 }: {
   children: ReactNode;
-  entityClient: EntityClient;
+  entityUrl: string;
 }) {
-  const user = useAuthUser();
-  const authUser = useMemo(
-    () => (user ? { uid: user.uid, email: user.email } : null),
-    [user]
+  const api = useApiSafe();
+  const networkClient = api?.networkClient;
+  const authUser = useAuthUser();
+  // The auth context's user where the app's auth provider feeds it, else the
+  // API context's user id (an app with its own auth provider).
+  const uid = authUser?.uid ?? api?.userId ?? null;
+  const email = authUser?.email ?? null;
+
+  const entityClient = useMemo(
+    () =>
+      entityUrl && networkClient
+        ? new EntityClient({ baseUrl: entityUrl, networkClient })
+        : null,
+    [entityUrl, networkClient]
   );
+  const user = useMemo(() => (uid ? { uid, email } : null), [uid, email]);
+
+  if (!entityClient) {
+    if (!entityUrl && process.env.NODE_ENV !== 'production') {
+      console.warn(
+        '[SudobilityAppWithFirebaseAuthAndEntities] No apiUrl or AuthAwareEntityProvider provided. ' +
+          'Entity features are disabled. Provide apiUrl or AuthAwareEntityProvider to enable them.'
+      );
+    }
+    return <>{children}</>;
+  }
 
   return (
-    <CurrentEntityProvider client={entityClient} user={authUser}>
+    <CurrentEntityProvider client={entityClient} user={user}>
       {children}
     </CurrentEntityProvider>
   );
@@ -97,18 +115,16 @@ function DefaultAuthAwareEntityProvider({
  * @example
  * ```tsx
  * import { SudobilityAppWithFirebaseAuthAndEntities } from '@sudobility/entity_pages';
- * import i18n from './i18n';
  *
  * function App() {
  *   return (
  *     <SudobilityAppWithFirebaseAuthAndEntities
  *       i18n={i18n}
+ *       AuthProviderWrapper={AuthProvider}
  *       apiUrl="https://api.myapp.com"
  *       AppProviders={EntityAwareSubscriptionProvider} // app-owned, optional
  *     >
- *       <Routes>
- *         <Route path="/" element={<HomePage />} />
- *       </Routes>
+ *       <Routes />
  *     </SudobilityAppWithFirebaseAuthAndEntities>
  *   );
  * }
@@ -119,73 +135,45 @@ export function SudobilityAppWithFirebaseAuthAndEntities({
   entityApiUrl, // deprecated, use apiUrl
   AuthAwareEntityProvider: AuthAwareEntityProviderProp,
   AppProviders,
-  RouterWrapper,
   testMode = false,
-  ...baseProps
+  baseUrl,
+  children,
+  ...shellProps
 }: SudobilityAppWithFirebaseAuthAndEntitiesProps) {
-  // Get API URL from prop or env var
-  // Support deprecated entityApiUrl for backwards compatibility
-  const baseApiUrl = apiUrl || import.meta.env.VITE_API_URL || '';
+  const baseApiUrl = apiUrl ?? baseUrl ?? '';
   const entityUrl = entityApiUrl || (baseApiUrl ? `${baseApiUrl}/api/v1` : '');
 
-  // Create a combined providers component that includes entity support
-  // This renders inside ApiProvider, so useApiSafe() is available
-  const EntityProviders: ComponentType<{ children: ReactNode }> = ({
-    children,
-  }) => {
-    const api = useApiSafe();
-    const entityClient = useMemo(
-      () =>
-        entityUrl && api?.networkClient
-          ? new EntityClient({
-              baseUrl: entityUrl,
-              networkClient: api.networkClient,
-            })
-          : null,
-      [api?.networkClient]
-    );
-
-    let content = children;
-
-    // Wrap with AppProviders if provided (innermost — inside the entity context)
-    if (AppProviders) {
-      content = <AppProviders>{content}</AppProviders>;
-    }
-
-    // Wrap with AuthAwareEntityProvider (custom or default)
-    if (AuthAwareEntityProviderProp) {
+  // Rendered inside the shell's auth and API providers, so useApiSafe() and
+  // the auth user are available.
+  const EntityProviders = useMemo(() => {
+    function Providers({ children: inner }: { children: ReactNode }) {
+      let content: ReactNode = inner;
+      if (AppProviders) {
+        content = <AppProviders>{content}</AppProviders>;
+      }
+      if (AuthAwareEntityProviderProp) {
+        return (
+          <AuthAwareEntityProviderProp>{content}</AuthAwareEntityProviderProp>
+        );
+      }
       return (
-        <AuthAwareEntityProviderProp>{content}</AuthAwareEntityProviderProp>
-      );
-    }
-
-    // Use default if entityClient is available
-    if (entityClient) {
-      return (
-        <DefaultAuthAwareEntityProvider entityClient={entityClient}>
+        <DefaultAuthAwareEntityProvider entityUrl={entityUrl}>
           {content}
         </DefaultAuthAwareEntityProvider>
       );
     }
-
-    // No entity support if no entityApiUrl or custom provider
-    if (process.env.NODE_ENV !== 'production') {
-      console.warn(
-        '[SudobilityAppWithFirebaseAuthAndEntities] No entityApiUrl or AuthAwareEntityProvider provided. ' +
-          'Entity features are disabled. Provide apiUrl or AuthAwareEntityProvider to enable them.'
-      );
-    }
-    return <>{content}</>;
-  };
+    return Providers;
+  }, [AppProviders, AuthAwareEntityProviderProp, entityUrl]);
 
   return (
-    <SudobilityAppWithFirebaseAuth
-      {...baseProps}
+    <AppShell
+      {...shellProps}
       baseUrl={baseApiUrl}
       testMode={testMode}
       AppProviders={EntityProviders}
-      RouterWrapper={RouterWrapper}
-    />
+    >
+      <>{children}</>
+    </AppShell>
   );
 }
 

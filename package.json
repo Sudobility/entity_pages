@@ -1,6 +1,6 @@
 {
   "name": "@sudobility/entity_pages",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "Entity/organization management pages and app shell for web and React Native apps, built on @sudobility/ui",
   "type": "module",
   "main": "dist/index.js",
@@ -50,7 +50,7 @@
     "@sudobility/auth_lib": ">=0.0.136",
     "@sudobility/entity_client": ">=0.0.65",
     "@sudobility/types": "^1.11.3",
-    "@sudobility/ui": ">=0.0.12"
+    "@sudobility/ui": ">=0.0.13"
   },
   "devDependencies": {
     "@eslint/js": "~10.0.1",
@@ -62,7 +62,7 @@
     "@sudobility/di_web": "^0.1.300",
     "@sudobility/entity_client": ">=0.0.65",
     "@sudobility/types": "^1.11.3",
-    "@sudobility/ui": ">=0.0.12",
+    "@sudobility/ui": ">=0.0.13",
     "@tanstack/react-query": "~5.104.5",
     "@testing-library/dom": "~10.4.2",
     "@testing-library/jest-dom": "~7.0.1",

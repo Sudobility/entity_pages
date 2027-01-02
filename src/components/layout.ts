@@ -6,7 +6,9 @@ import type { ContentLayout } from '@sudobility/ui/components';
 
 /**
  * The pages' scroll content style: `ContentLayout`'s `contentContainerStyle`,
- * a plain style object (`{ paddingBottom: 24 }`) both platforms take.
+ * the style object of the platform the page runs on. A React Native host
+ * passes its `ViewStyle` (`useScrollContentStyle()`) as is, a web host a
+ * `CSSProperties` or a plain `{ paddingBottom: 24 }`.
  */
 export type ContentContainerStyle = ComponentProps<
   typeof ContentLayout

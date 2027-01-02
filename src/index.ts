@@ -38,3 +38,7 @@ export {
   type SudobilityAppWithFirebaseAuthAndEntitiesProps,
   useCurrentEntity,
 } from './app';
+
+// The workspace a checkout link names (`/<lang>/checkout?…&workspace=<id>`):
+// entity id → the entity whose store opens. Pure, no UI.
+export { checkoutEntity, type CheckoutEntity } from './checkoutEntity';

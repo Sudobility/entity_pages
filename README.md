@@ -110,6 +110,24 @@ read `useCurrentEntity()`. `AuthAwareEntityProvider` replaces the default entity
 provider. Web only: `testMode` and `RouterWrapper` go to the web shell (they
 are dropped on React Native), and `apiUrl` is also the web `ApiProvider`'s base URL.
 
+## The workspace a checkout link names
+
+A Windows app sends its buyers to the web app's
+`/<lang>/checkout?…&workspace=<id>` (`@sudobility/payments`). Where the
+store lives under a workspace's slug, the route finds the workspace first:
+
+```ts
+import { checkoutEntity } from '@sudobility/entity_pages';
+
+const { entities, currentEntity } = useCurrentEntity();
+const entity = checkoutEntity(request?.workspaceId, entities, currentEntity);
+// the entity the link names when the user belongs to it; null when they do
+// not (never the current one: that would sell to the wrong workspace); the
+// current one when the link names none
+```
+
+Pure, no UI; the id is an entity id, never a slug.
+
 ## Migrating from `@sudobility/entity_pages_rn`
 
 - Import from `@sudobility/entity_pages`; change the Tailwind `content` path

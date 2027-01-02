@@ -35,6 +35,12 @@ from one source. `README.md` shows how an app wires them. It replaced
 - Colors are the theme's semantic classes only (`text-destructive`,
   `bg-background`, `border-border`, `bg-primary/5`, `bg-muted`) or the
   components' `color` / `variant` props. Never a palette class (`gray-600`).
+- `checkoutEntity(workspaceId, entities, currentEntity)`
+  (`src/checkoutEntity.ts`, 0.1.9) is the one home of "which workspace does
+  a checkout link name": the web apps' `/<lang>/checkout` routes
+  (`shaperouter_app`, `shapeshyft_app`, `whisperly_app`) use it; it was a
+  copy in each. Pure, no UI import; an id the user does not belong to is
+  null, never the current entity.
 - Each page is a `ContentLayout`: header pinned; on web the content scrolls
   with the page's parent, on React Native the layout's `ScrollView` scrolls it
   (pull to refresh) with the host's insets as `contentContainerStyle`.

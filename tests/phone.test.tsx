@@ -6,6 +6,7 @@
  * platform. The React Native components themselves are tested in
  * `@sudobility/components-rn`.
  */
+import type { ComponentProps, CSSProperties } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import { client, org, query, mutation, personal } from './fixtures';
@@ -52,6 +53,7 @@ import {
   InvitationsPage,
   MembersManagementPage,
 } from '../src/pages';
+import type { ContentContainerStyle } from '../src/components';
 
 afterEach(() => {
   cleanup();
@@ -60,6 +62,28 @@ afterEach(() => {
 });
 
 const insets = { paddingBottom: 34, paddingLeft: 0, paddingRight: 0 };
+
+describe('ContentContainerStyle', () => {
+  it('takes a React Native ViewStyle and a web CSSProperties as they are', () => {
+    // The shape of React Native's `ViewStyle` (not installed here): an
+    // interface, so no index signature, with values that are not only
+    // strings and numbers. `useScrollContentStyle()` returns one.
+    interface ViewStyleLike {
+      paddingBottom?: number | string | null;
+      transform?: readonly { translateY: number }[];
+      shadowOffset?: { width: number; height: number };
+    }
+    const native: ViewStyleLike = { paddingBottom: 34 };
+    const web: CSSProperties = { paddingBottom: 34, overflowY: 'auto' };
+    const styles: ContentContainerStyle[] = [native, web, insets];
+    expect(styles).toHaveLength(3);
+    const props: ComponentProps<typeof EntityListPage> = {
+      client,
+      contentContainerStyle: native,
+    };
+    expect(props.contentContainerStyle).toBe(native);
+  });
+});
 
 describe('pages on a phone', () => {
   it.each([
